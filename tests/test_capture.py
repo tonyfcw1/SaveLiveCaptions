@@ -34,6 +34,19 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(texthook.split_into_sentences("好。报价3.14元。联系abc@test.com"),
                          ["好。", "报价3.14元。", "联系abc@test.com"])
 
+    def test_default_folder(self):
+        def documents(parent, folder, token, flags, output):
+            output.value = tmp
+            return 0
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(
+            save.ctypes.windll.shell32, "SHGetFolderPathW", documents
+        ):
+            self.assertEqual(save.get_default_save_dir(), Path(tmp) / "Live Captions")
+            legacy = Path(tmp) / "会议转录"
+            legacy.mkdir()
+            self.assertEqual(save.get_default_save_dir(), legacy)
+
     def test_directory(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", LOCALAPPDATA=tmp):
             path = Path(tmp) / "自选目录"
@@ -92,13 +105,13 @@ class CaptureTests(unittest.TestCase):
             buttons = [w for w in widgets(root) if isinstance(w, tk.Button)]
             toggle = buttons[-1]
             labels = [w["text"] for w in widgets(root) if isinstance(w, tk.Label)]
-            if not steps and any("录制中" in text for text in labels):
+            if not steps and any("Recording " in text for text in labels):
                 steps.append("auto")
                 toggle.invoke()
-            elif steps == ["auto"] and any("已保存 1 条" in text for text in labels):
+            elif steps == ["auto"] and any("Saved 1 caption" in text for text in labels):
                 steps.append("stop")
                 root.after(150, toggle.invoke)
-            elif steps == ["auto", "stop"] and any("录制中" in text for text in labels):
+            elif steps == ["auto", "stop"] and any("Recording " in text for text in labels):
                 steps.append("restart")
                 buttons[0].invoke()
                 return

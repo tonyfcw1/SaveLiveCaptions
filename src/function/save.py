@@ -15,8 +15,11 @@ def get_default_save_dir():
     # CSIDL_PERSONAL follows Windows Documents redirection (including OneDrive).
     path = ctypes.create_unicode_buffer(260)
     if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, path) != 0:
-        raise OSError("无法定位文档目录，请手动选择保存目录")
-    return Path(path.value) / "会议转录"
+        raise OSError("Could not locate Documents. Select Change folder to choose a location.")
+    documents = Path(path.value)
+    # Keep the original default for users upgrading from the Chinese build.
+    legacy = documents / "会议转录"
+    return legacy if legacy.is_dir() else documents / "Live Captions"
 
 
 def get_save_dir():
@@ -25,7 +28,7 @@ def get_save_dir():
     except FileNotFoundError:
         return get_default_save_dir()
     if not directory.is_absolute():
-        raise ValueError("保存目录配置无效，请重新选择目录")
+        raise ValueError("The saved folder is invalid. Select Change folder to choose another location.")
     return directory
 
 

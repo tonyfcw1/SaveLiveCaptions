@@ -1,6 +1,6 @@
 # Save Live Captions
 
-**Tired of losing live captions on Windows?**  This is a simple tool to save the content of live captions! The saved text document is like following:
+Save Live Captions automatically saves Windows 11 Live Captions to a timestamped text file. Recording starts when you open the app. It saves text only, including microphone captions when enabled.
 ><img width="1187" height="477" alt="image" src="https://github.com/user-attachments/assets/78f3a0df-80f3-4e40-bc0e-9137910352c6" />
 
 ###  Features
@@ -8,7 +8,7 @@
 ---
 - ✨Save live captions to a text file.
 - 😃Minimalist floating dashboard.
-- **😎Customizable save options. (save location and quality option in `config.py`)**
+- Choose a recording folder from the dashboard. The app remembers it across sessions.
 - Automatically opens Windows Live Captions when needed and tries to include microphone audio.
 
 ###  Installation
@@ -33,15 +33,15 @@ If you prefer to run the code directly, follow these steps in your bash/PowerShe
    ```bash
    python src/main.py
    ```
-   > **Good News, You can now edit the `src/function/config.py` to modify the quality of saving on your own.**
+   > Set `AUTO_ENABLE_MICROPHONE = False` in `src/function/config.py` to skip automatic microphone setup.
 
 ### Guidelines
 
 ---
 
 1. Launch the app to start saving captions automatically. When the app launches Windows Live Captions, it also tries to include microphone audio. If microphone status is unknown or setup fails, check **Settings > Preferences > Include microphone audio** in Live Captions. The tool saves text only.
-2. Use **停止录制** to finish. Recording stays stopped until you select **开始录制** or relaunch the app. Captions are appended in order without a final rewrite. Corrections can appear as separate lines.
-3. The default folder is **Documents/会议转录**. **更改目录** remembers a new destination for subsequent recordings. Click the filename to open the transcript or **打开目录** to locate it.
+2. Use **Stop recording** to finish. Recording stays stopped until you select **Start recording** or relaunch the app. Captions are appended in order without a final rewrite. Corrections can appear as separate lines.
+3. New installations use **Documents/Live Captions**. If the former Chinese default folder exists, the app continues to use it unless you choose another folder. **Change folder** remembers a new destination for subsequent recordings. Click the filename to open the transcript or **Open folder** to locate it.
 4. Use **×** or **Esc** to save and exit. The app leaves a previously open Live Captions window alone. Set `CLOSE_LIVE_CAPTIONS_ON_EXIT = False` to always leave it open.
 
 ![Captions File Example](./assets/captionsFile.png)

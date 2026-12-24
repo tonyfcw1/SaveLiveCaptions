@@ -52,10 +52,10 @@ def dashboard(loop):
 
     title_label = tk.Label(
         header,
-        text="实时字幕保存",
+        text="Save Live Captions",
         background=colors["background"],
         foreground=colors["text"],
-        font=("Microsoft YaHei UI", 11, "bold"),
+        font=("Segoe UI", 11, "bold"),
     )
     title_label.pack(side=tk.LEFT)
 
@@ -90,10 +90,10 @@ def dashboard(loop):
 
     status_label = tk.Label(
         status_row,
-        text="字幕已就绪",
+        text="Ready",
         background=colors["background"],
         foreground=colors["muted"],
-        font=("Microsoft YaHei UI", 9),
+        font=("Segoe UI", 9),
         anchor="w",
     )
     status_label.pack(side=tk.LEFT, padx=(7, 0), fill=tk.X, expand=True)
@@ -111,29 +111,29 @@ def dashboard(loop):
 
     file_title = tk.Label(
         file_header,
-        text="当前文件",
+        text="Current transcript",
         background=colors["surface"],
         foreground=colors["muted"],
-        font=("Microsoft YaHei UI", 8),
+        font=("Segoe UI", 8),
     )
     file_title.pack(side=tk.LEFT)
 
     folder_link = tk.Label(
         file_header,
-        text="打开目录",
+        text="Open folder",
         background=colors["surface"],
         foreground=colors["muted"],
-        font=("Microsoft YaHei UI", 8),
+        font=("Segoe UI", 8),
         cursor="arrow",
     )
     folder_link.pack(side=tk.RIGHT)
 
     file_link = tk.Label(
         file_panel,
-        text="尚未开始录制",
+        text="No transcript yet",
         background=colors["surface"],
         foreground=colors["muted"],
-        font=("Microsoft YaHei UI", 9),
+        font=("Segoe UI", 9),
         anchor="w",
         cursor="arrow",
     )
@@ -141,7 +141,7 @@ def dashboard(loop):
 
     toggle_button = tk.Button(
         card,
-        text="●  开始录制",
+        text="●  Start recording",
         command=lambda: toggle_capture(),
         background=colors["primary"],
         foreground="#FFFFFF",
@@ -150,7 +150,7 @@ def dashboard(loop):
         disabledforeground="#CBD5E1",
         borderwidth=0,
         relief=tk.FLAT,
-        font=("Microsoft YaHei UI", 10, "bold"),
+        font=("Segoe UI", 10, "bold"),
         cursor="hand2",
         pady=10,
     )
@@ -171,19 +171,19 @@ def dashboard(loop):
         except (OSError, ValueError):
             initial = None
         directory = filedialog.askdirectory(
-            title="选择保存目录（下次录制生效）", parent=window, initialdir=initial,
+            title="Choose a folder for the next recording", parent=window, initialdir=initial,
         )
         if directory:
             try:
                 remember_directory(directory)
             except OSError as exc:
-                msgbox.showerror("无法保存设置", str(exc), parent=window)
+                msgbox.showerror("Could not save settings", str(exc), parent=window)
 
     directory_button = tk.Button(
-        header, text="更改目录", command=change_directory, relief=tk.FLAT,
+        header, text="Change folder", command=change_directory, relief=tk.FLAT,
         background=colors["background"], foreground=colors["link"],
         activebackground=colors["surface"], activeforeground=colors["text"],
-        font=("Microsoft YaHei UI", 9), cursor="hand2",
+        font=("Segoe UI", 9), cursor="hand2",
     )
     directory_button.pack(side=tk.RIGHT)
 
@@ -199,9 +199,9 @@ def dashboard(loop):
     def set_file_link(filename=None):
         if not filename:
             file_link.config(
-                text="尚未开始录制",
+                text="No transcript yet",
                 foreground=colors["muted"],
-                font=("Microsoft YaHei UI", 9),
+                font=("Segoe UI", 9),
                 cursor="arrow",
             )
             folder_link.config(foreground=colors["muted"], cursor="arrow")
@@ -210,7 +210,7 @@ def dashboard(loop):
         file_link.config(
             text=os.path.basename(filename),
             foreground=colors["link"],
-            font=("Microsoft YaHei UI", 9, "underline"),
+            font=("Segoe UI", 9, "underline"),
             cursor="hand2",
         )
         folder_link.config(foreground=colors["link"], cursor="hand2")
@@ -221,7 +221,7 @@ def dashboard(loop):
         try:
             os.startfile(os.path.normpath(session_filename))
         except OSError as exc:
-            msgbox.showerror("无法打开文件", f"无法打开字幕文件：\n{exc}", parent=window)
+            msgbox.showerror("Could not open file", f"Could not open the transcript.\n{exc}", parent=window)
 
     def show_current_file_in_folder(_event=None):
         if not session_filename:
@@ -231,11 +231,11 @@ def dashboard(loop):
                 ["explorer.exe", f"/select,{os.path.normpath(session_filename)}"]
             )
         except OSError as exc:
-            msgbox.showerror("无法打开目录", f"无法打开保存目录：\n{exc}", parent=window)
+            msgbox.showerror("Could not open folder", f"Could not open the recording folder.\n{exc}", parent=window)
 
-    def set_idle_status(message="字幕已就绪"):
+    def set_idle_status(message="Ready"):
         toggle_button.config(
-            text="●  开始录制",
+            text="●  Start recording",
             state=tk.NORMAL,
             background=colors["primary"],
             activebackground=colors["primary_hover"],
@@ -245,59 +245,59 @@ def dashboard(loop):
 
     def set_recording_status():
         toggle_button.config(
-            text="■  停止录制",
+            text="■  Stop recording",
             state=tk.NORMAL,
             background=colors["recording"],
             activebackground=colors["recording_hover"],
         )
         status_dot.config(foreground=colors["primary"])
-        status_label.config(text="正在录制字幕…", foreground=colors["text"])
+        status_label.config(text="Recording…", foreground=colors["text"])
 
     def set_stopping_status():
-        toggle_button.config(text="正在保存…", state=tk.DISABLED)
+        toggle_button.config(text="Saving…", state=tk.DISABLED)
         status_dot.config(foreground=colors["muted"])
-        status_label.config(text="正在保存最后的字幕…", foreground=colors["muted"])
+        status_label.config(text="Saving final captions…", foreground=colors["muted"])
 
     def report_status(state, written):
         if exit_event.is_set():
             return
         if state == "reconnecting":
             status_dot.config(foreground="#FBBF24")
-            status_label.config(text=f"字幕连接中断，正在重连… · 已保存 {written} 条")
+            status_label.config(text=f"Reconnecting… · {written} saved")
             return
         elapsed = int(time.monotonic() - started_at)
         timer = f"{elapsed // 3600:02}:{elapsed // 60 % 60:02}:{elapsed % 60:02}"
-        mic = {True: "麦克风已启用", False: "请检查麦克风", None: "麦克风未知"}
+        mic = {True: "Mic on", False: "Check mic", None: "Mic unknown"}
         status_dot.config(foreground=colors["primary"])
-        status_label.config(text=f"录制中 {timer} · {written} 条 · {mic[microphone_enabled]}")
+        status_label.config(text=f"Recording {timer} · {written} saved · {mic[microphone_enabled]}")
 
     async def capture_session():
         nonlocal session_filename, starting, started_at, microphone_enabled, owned_handle
-        stage = "启动实时字幕"
+        stage = "start Live Captions"
         try:
             ready, mic, handle = await asyncio.to_thread(run_automation, ensure_live_captions)
             if not ready:
-                raise RuntimeError("请检查 Windows 实时字幕和语言包，或手动启动实时字幕后重试。")
+                raise RuntimeError("Check that Windows Live Captions and its language pack are installed. Try opening Live Captions manually with Win + Ctrl + L, then try again.")
             if handle:
                 microphone_enabled = mic
                 owned_handle = handle
             if is_closing:
                 return
-            stage = "创建字幕文件"
+            stage = "create transcript"
             restarting = session_filename is not None and handle is None
             session_filename = prepare_output_file()
             set_file_link(session_filename)
             starting = False
             started_at = time.monotonic()
             set_recording_status()
-            status_label.config(text="正在连接字幕…")
-            stage = "录制或保存字幕"
+            status_label.config(text="Connecting to Live Captions…")
+            stage = "record or save captions"
             written = await hook(session_filename, exit_event, report_status, skip_existing=restarting)
             if not is_closing:
-                set_idle_status(f"已保存 {written} 条字幕" if written else "本次未采集到字幕")
+                set_idle_status(f"Saved {written} caption{'s' if written != 1 else ''}" if written else "No captions captured")
         except Exception as exc:
-            set_idle_status(f"{stage}失败")
-            msgbox.showerror(f"{stage}失败", str(exc), parent=window)
+            set_idle_status(f"Could not {stage}")
+            msgbox.showerror(f"Could not {stage}", str(exc), parent=window)
         finally:
             starting = False
             if is_closing:
@@ -309,8 +309,8 @@ def dashboard(loop):
             return
         starting = True
         exit_event.clear()
-        toggle_button.config(text="正在启动…", state=tk.DISABLED)
-        status_label.config(text="正在启动 Windows 实时字幕…")
+        toggle_button.config(text="Starting…", state=tk.DISABLED)
+        status_label.config(text="Starting Windows Live Captions…")
         hook_task = loop.create_task(capture_session())
 
     def toggle_capture():
@@ -331,7 +331,7 @@ def dashboard(loop):
             exit_event.set()
             set_stopping_status()
             if starting:
-                status_label.config(text="等待字幕初始化结束后退出…")
+                status_label.config(text="Waiting for startup to finish before closing…")
         else:
             loop.create_task(close_application_window())
 
@@ -406,7 +406,12 @@ def dashboard(loop):
             pass
 
     window.update_idletasks()
-    window.geometry(f"{max(372, window.winfo_reqwidth())}x{max(224, window.winfo_reqheight())}+24+24")
+    # Size the fixed window for English text at the current Windows DPI.
+    header_width = sum(w.winfo_reqwidth() for w in header.winfo_children()) + 48
+    sample = "Recording 100:00:00 · 100000 saved · Mic unknown"
+    status_width = window.tk.call("font", "measure", status_label["font"], sample) + 72
+    width = max(372, window.winfo_reqwidth(), header_width, status_width)
+    window.geometry(f"{width}x{max(224, window.winfo_reqheight())}+24+24")
     start_capture()
     window.after(10, poll_loop)
     window.mainloop()
