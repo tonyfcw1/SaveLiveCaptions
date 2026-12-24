@@ -209,18 +209,18 @@ def enable_microphone_audio(captions_window) -> bool:
 
 def ensure_live_captions(
     timeout: float = LIVE_CAPTIONS_START_TIMEOUT,
-) -> tuple[bool, Optional[bool]]:
+) -> tuple[bool, Optional[bool], Optional[int]]:
     """Ensure Live Captions is open.
 
-    Returns ``(is_ready, microphone_enabled)``. ``microphone_enabled`` is
+    Returns (is_ready, microphone_enabled, newly_started_window_handle). ``microphone_enabled`` is
     ``None`` when this process did not start Live Captions or automatic
     microphone enablement is disabled.
     """
     if lc_detect():
-        return True, None
+        return True, None, None
 
     if not launch_live_captions_with_powershell():
-        return False, None
+        return False, None, None
 
     deadline = time.monotonic() + timeout
     captions_window = None
@@ -235,21 +235,24 @@ def ensure_live_captions(
         time.sleep(0.25)
 
     if captions_window is None:
-        return False, None
+        return False, None, None
 
+    handle = captions_window.NativeWindowHandle
     if not AUTO_ENABLE_MICROPHONE:
-        return True, None
+        return True, None, handle
 
-    return True, enable_microphone_audio(captions_window)
+    return True, enable_microphone_audio(captions_window), handle
 
 
-def close_live_captions(timeout: float = 2.0) -> bool:
+def close_live_captions(expected_handle: int, timeout: float = 2.0) -> bool:
     """Ask Windows Live Captions to close and briefly wait for completion."""
     try:
         captions_window = get_live_captions_window()
         if not captions_window.Exists(0.1):
             return True
 
+        if captions_window.NativeWindowHandle != expected_handle:
+            return False
         closed = False
         window_pattern = captions_window.GetPattern(auto.PatternId.WindowPattern)
         if window_pattern is not None:

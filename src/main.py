@@ -1,34 +1,22 @@
 import asyncio
 import os
+import time
 import subprocess
 import tkinter as tk
 import tkinter.messagebox as msgbox
+from tkinter import filedialog
+
+import uiautomation as auto
 
 from function.config import CLOSE_LIVE_CAPTIONS_ON_EXIT
 from function.livecaptions import close_live_captions, ensure_live_captions
-from function.save import choose_save_dir, close_file, prepare_output_file
+from function.save import get_save_dir, remember_directory, prepare_output_file
 from function.texthook import hook
 
 
-exit_event = asyncio.Event()
-hook_task = None
-
-
-async def stop_capture_session():
-    """Stop the active hook and finish writing its transcript."""
-    global hook_task
-
-    exit_event.set()
-    active_task = hook_task
-    if active_task is not None:
-        try:
-            await active_task
-        except Exception as exc:
-            print(f"Capture task ended with an error: {exc}")
-        finally:
-            if hook_task is active_task:
-                hook_task = None
-    await close_file()
+def run_automation(action):
+    with auto.UIAutomationInitializerInThread():
+        return action()
 
 
 def dashboard(loop):
@@ -168,33 +156,44 @@ def dashboard(loop):
     )
     toggle_button.pack(fill=tk.X, padx=18, pady=(0, 16))
 
-    window.withdraw()
-    captions_ready, microphone_enabled = ensure_live_captions()
-    if not captions_ready:
-        msgbox.showerror(
-            "无法打开实时字幕",
-            "无法打开 Windows 实时字幕。\n\n"
-            "请确认系统为 Windows 11 22H2 或更高版本，并已安装实时字幕语言包。",
-        )
-        window.destroy()
-        return
-
-    window.deiconify()
-    if microphone_enabled is False:
-        msgbox.showwarning(
-            "麦克风音频",
-            "实时字幕已经打开，但未能自动启用麦克风音频。\n\n"
-            "请在实时字幕窗口中打开：设置 > 首选项 > 包含麦克风音频。",
-        )
-
     session_filename = None
+    hook_task = None
+    exit_event = asyncio.Event()
     is_closing = False
-    finish_task = None
+    starting = False
+    started_at = 0
+    microphone_enabled = None
+    owned_handle = None
+
+    def change_directory():
+        try:
+            initial = get_save_dir()
+        except (OSError, ValueError):
+            initial = None
+        directory = filedialog.askdirectory(
+            title="选择保存目录（下次录制生效）", parent=window, initialdir=initial,
+        )
+        if directory:
+            try:
+                remember_directory(directory)
+            except OSError as exc:
+                msgbox.showerror("无法保存设置", str(exc), parent=window)
+
+    directory_button = tk.Button(
+        header, text="更改目录", command=change_directory, relief=tk.FLAT,
+        background=colors["background"], foreground=colors["link"],
+        activebackground=colors["surface"], activeforeground=colors["text"],
+        font=("Microsoft YaHei UI", 9), cursor="hand2",
+    )
+    directory_button.pack(side=tk.RIGHT)
 
     async def close_application_window():
-        if CLOSE_LIVE_CAPTIONS_ON_EXIT:
-            await asyncio.to_thread(close_live_captions)
-        if window.winfo_exists():
+        if CLOSE_LIVE_CAPTIONS_ON_EXIT and owned_handle:
+            try:
+                await asyncio.to_thread(run_automation, lambda: close_live_captions(owned_handle))
+            finally:
+                window.destroy()
+        else:
             window.destroy()
 
     def set_file_link(filename=None):
@@ -257,92 +256,84 @@ def dashboard(loop):
     def set_stopping_status():
         toggle_button.config(text="正在保存…", state=tk.DISABLED)
         status_dot.config(foreground=colors["muted"])
-        status_label.config(text="正在停止并整理字幕…", foreground=colors["muted"])
+        status_label.config(text="正在保存最后的字幕…", foreground=colors["muted"])
+
+    def report_status(state, written):
+        if exit_event.is_set():
+            return
+        if state == "reconnecting":
+            status_dot.config(foreground="#FBBF24")
+            status_label.config(text=f"字幕连接中断，正在重连… · 已保存 {written} 条")
+            return
+        elapsed = int(time.monotonic() - started_at)
+        timer = f"{elapsed // 3600:02}:{elapsed // 60 % 60:02}:{elapsed % 60:02}"
+        mic = {True: "麦克风已启用", False: "请检查麦克风", None: "麦克风未知"}
+        status_dot.config(foreground=colors["primary"])
+        status_label.config(text=f"录制中 {timer} · {written} 条 · {mic[microphone_enabled]}")
+
+    async def capture_session():
+        nonlocal session_filename, starting, started_at, microphone_enabled, owned_handle
+        stage = "启动实时字幕"
+        try:
+            ready, mic, handle = await asyncio.to_thread(run_automation, ensure_live_captions)
+            if not ready:
+                raise RuntimeError("请检查 Windows 实时字幕和语言包，或手动启动实时字幕后重试。")
+            if handle:
+                microphone_enabled = mic
+                owned_handle = handle
+            if is_closing:
+                return
+            stage = "创建字幕文件"
+            restarting = session_filename is not None and handle is None
+            session_filename = prepare_output_file()
+            set_file_link(session_filename)
+            starting = False
+            started_at = time.monotonic()
+            set_recording_status()
+            status_label.config(text="正在连接字幕…")
+            stage = "录制或保存字幕"
+            written = await hook(session_filename, exit_event, report_status, skip_existing=restarting)
+            if not is_closing:
+                set_idle_status(f"已保存 {written} 条字幕" if written else "本次未采集到字幕")
+        except Exception as exc:
+            set_idle_status(f"{stage}失败")
+            msgbox.showerror(f"{stage}失败", str(exc), parent=window)
+        finally:
+            starting = False
+            if is_closing:
+                await close_application_window()
 
     def start_capture():
-        global hook_task
-        nonlocal session_filename
-
+        nonlocal hook_task, starting
+        if is_closing or (hook_task and not hook_task.done()):
+            return
+        starting = True
         exit_event.clear()
-        selected_filename = choose_save_dir(window)
-        try:
-            prepare_output_file(selected_filename)
-        except OSError as exc:
-            msgbox.showerror(
-                "无法创建文件",
-                f"无法在所选位置创建字幕文件：\n{exc}",
-                parent=window,
-            )
-            set_idle_status("未能开始录制")
-            return
-
-        session_filename = selected_filename
-        set_file_link(session_filename)
-        hook_task = loop.create_task(hook(session_filename, exit_event))
-        hook_task.add_done_callback(capture_task_finished)
-        set_recording_status()
-
-    async def finish_capture(close_after=False):
-        nonlocal finish_task, session_filename
-
-        await stop_capture_session()
-
-        if close_after:
-            await close_application_window()
-            return
-
-        if session_filename:
-            saved_name = os.path.basename(session_filename)
-            set_idle_status(f"已保存：{saved_name}")
-        else:
-            set_idle_status()
-        finish_task = None
-
-    async def handle_unexpected_capture_end(completed_task):
-        global hook_task
-
-        if hook_task is not completed_task:
-            return
-        try:
-            completed_task.result()
-        except Exception as exc:
-            print(f"Capture task failed: {exc}")
-        hook_task = None
-        await close_file()
-        set_idle_status("录制意外结束，请重试")
-
-    def capture_task_finished(completed_task):
-        if not exit_event.is_set():
-            loop.create_task(handle_unexpected_capture_end(completed_task))
-
-    async def close_after_finish(active_finish_task):
-        await active_finish_task
-        await close_application_window()
-
-    def begin_finish(close_after=False):
-        nonlocal finish_task
-
-        if finish_task is not None and not finish_task.done():
-            if close_after:
-                loop.create_task(close_after_finish(finish_task))
-            return
-        set_stopping_status()
-        finish_task = loop.create_task(finish_capture(close_after=close_after))
+        toggle_button.config(text="正在启动…", state=tk.DISABLED)
+        status_label.config(text="正在启动 Windows 实时字幕…")
+        hook_task = loop.create_task(capture_session())
 
     def toggle_capture():
-        if hook_task is not None and not hook_task.done():
-            begin_finish()
+        if hook_task and not hook_task.done():
+            set_stopping_status()
+            exit_event.set()
         else:
             start_capture()
 
     def request_close():
         nonlocal is_closing
-
         if is_closing:
             return
         is_closing = True
         close_button.config(state=tk.DISABLED)
-        begin_finish(close_after=True)
+        directory_button.config(state=tk.DISABLED)
+        if hook_task and not hook_task.done():
+            exit_event.set()
+            set_stopping_status()
+            if starting:
+                status_label.config(text="等待字幕初始化结束后退出…")
+        else:
+            loop.create_task(close_application_window())
 
     def start_move(event):
         window.drag_x = event.x_root - window.winfo_x()
@@ -414,6 +405,9 @@ def dashboard(loop):
         except tk.TclError:
             pass
 
+    window.update_idletasks()
+    window.geometry(f"{max(372, window.winfo_reqwidth())}x{max(224, window.winfo_reqheight())}+24+24")
+    start_capture()
     window.after(10, poll_loop)
     window.mainloop()
 

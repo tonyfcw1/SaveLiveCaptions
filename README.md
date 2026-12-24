@@ -16,7 +16,7 @@
 You can download the latest version from the [Releases](../../releases) page.
 
 > [!IMPORTANT]
-> **Note on Antivirus Alerts:** If you encounter a malware warning for the `.exe` file, it is likely a **false positive** due to the lack of a digital signature. If you worry about this, try option 2 as follows. 
+> **Note on Antivirus Alerts:** If you encounter a malware warning for the `.exe` file, it is likely a **false positive** due to the lack of a digital signature. If you worry about this, try option 2 as follows.
 
 ### Option 2: Run from Source (Recommended for Security)
 If you prefer to run the code directly, follow these steps in your bash/PowerShell/cmd:
@@ -39,19 +39,10 @@ If you prefer to run the code directly, follow these steps in your bash/PowerShe
 
 ---
 
-1. Double click `SaveLiveCaptions.exe`. If Windows Live Captions is not open, the tool starts it through PowerShell and waits for it to become ready. It also tries to enable **Settings > Preferences > Include microphone audio**. A small dashboard will then appear in the top-left corner of your screen. You can drag the background to move this window.
-
-   > Windows does not remember the microphone option and turns it off whenever Live Captions starts. If automatic enablement is unavailable on your Windows build, the tool shows a reminder so you can enable it manually.
-
-2. The dashboard has one recording button. Select **Start recording** to begin, then select the same button again when it changes to **Stop recording**. Stopping saves and cleans the current transcript without closing the dashboard, so another recording can be started immediately.
-
-   The current transcript filename is shown in the dashboard. Click the filename to open the text file, or select **Open folder** to locate it in File Explorer. The link remains available after recording stops.
-
-3. **Start saving:** When you click the circle button, a file dialog will open at the executable's directory. If you cancel the dialog, the captions file is saved beside the executable. When running from source, the project root is used instead.
-
-4. **Stop or exit:** Select **Stop recording** to finish the current transcript. Use the **×** button or press **Esc** to exit; an active recording is saved before the dashboard closes, and Windows Live Captions is closed with it by default. You can find the captions file `YYYY-MM-DD_HH-MM-SS_captions.txt` in the chosen location.
-
-   Set `CLOSE_LIVE_CAPTIONS_ON_EXIT = False` in `src/function/config.py` if you prefer to leave Windows Live Captions running after this tool exits.
+1. Launch the app to start saving captions automatically. When the app launches Windows Live Captions, it also tries to include microphone audio. If microphone status is unknown or setup fails, check **Settings > Preferences > Include microphone audio** in Live Captions. The tool saves text only.
+2. Use **停止录制** to finish. Recording stays stopped until you select **开始录制** or relaunch the app. Captions are appended in order without a final rewrite. Corrections can appear as separate lines.
+3. The default folder is **Documents/会议转录**. **更改目录** remembers a new destination for subsequent recordings. Click the filename to open the transcript or **打开目录** to locate it.
+4. Use **×** or **Esc** to save and exit. The app leaves a previously open Live Captions window alone. Set `CLOSE_LIVE_CAPTIONS_ON_EXIT = False` to always leave it open.
 
 ![Captions File Example](./assets/captionsFile.png)
 
